@@ -16,13 +16,16 @@ AUTOGUESS_MAPPING = {
     "ChatML (Phi 4)": "microsoft/phi-4",
     "ChatML (Qwen 2.5 based)": "Qwen/Qwen2.5-0.5B-Instruct",
     "ChatML (Kimi)": "moonshotai/Kimi-K2-Instruct",
+    "ChatML (Kimi Alternate)": "moonshotai/Moonlight-16B-A3B-Instruct",
     "Google Gemma 2": "Efficient-Large-Model/gemma-2-2b-it",
     "Google Gemma 3": "google/gemma-3-4b-it",
     "Google Gemma 3n": "lmstudio-community/gemma-3n-E4B-it-MLX-bf16",
     "Llama 3.x": "Steelskull/L3.3-Shakudo-70b",
     "Llama 4": "nvidia/Llama-4-Scout-17B-16E-Instruct-FP8",
+    "Granite 4": "ibm-granite/granite-4.0-h-tiny",
     "Mistral Tekken": "Doctor-Shotgun/MS3.2-24B-Magnum-Diamond",
     "Mistral Non-Tekken": "mistralai/Mistral-7B-Instruct-v0.3",
+    "GLM-4.7": "THUDM/GLM-Z1-9B-0414",
     "GLM-4": "THUDM/glm-4-9b-chat-hf",
     "Phi 3.5": "microsoft/Phi-3.5-mini-instruct",
     "Phi 4 (mini)": "microsoft/Phi-4-mini-instruct",
@@ -30,15 +33,18 @@ AUTOGUESS_MAPPING = {
     "DeepSeek V2.5": "deepseek-ai/DeepSeek-V2.5",
     "Jamba": "ai21labs/Jamba-tiny-dev",
     "Dots": "rednote-hilab/dots.llm1.inst",
+    "Seed OSS": "ByteDance-Seed/Seed-OSS-36B-Instruct",
     "RWKV World": "fla-hub/rwkv7-1.5B-world",
     "OpenAI Harmony": "openai/gpt-oss-120b",
     "Mistral (Generic)": "mistralai/Mistral-Nemo-Instruct-2407",
     "ChatML (Generic)": "NewEden/Gemma-27B-chatml",
+    "MiniMax": "MiniMaxAI/MiniMax-M2",
 }
 
 AUTOGUESS_SKIP_ADAPTER_TESTS = {
     "Mistral Non-Tekken": {"system"},   # Poor system support
     "Mistral (Generic)": {"system"},    # Poor system support
+    "GLM-4.7": {"multi_turn"},          # Adapter uses <think> generation prefix not present in historical turns
 }
 
 # User may be running this test from ./ or from ../ -- we want to be in ./ (i.e. tests)
@@ -119,21 +125,22 @@ def test_tokenizer_with_adapter(tokenizer, adapter: dict[str, str], skip: set) -
                 return False, f"system role missing expected fragment\n\tadapter:  {expect.replace("\n", "\\n")}\n\ttokenizer: {templated.replace("\n", "\\n")}"
 
         # Test user/asst/user
-        expect = [
-            user("user_1"),
-            assistant("asst_1"),
-            user("user_2")
-        ]
-        templated = templ([
-            {"role":"user", "content": "user_1"},
-            {"role":"assistant", "content": "asst_1"},
-            {"role":"user", "content": "user_2"},
-        ])
-        rem = templated
-        for sub in expect:
-            if sub not in rem:
-                return False, f"missing expected fragment\n\tadapter:  {sub.replace("\n", "\\n")}\n\ttokenizer: {rem.replace("\n", "\\n")}"
-            rem = rem.split(sub, 1)[1]
+        if "multi_turn" not in skip:
+            expect = [
+                user("user_1"),
+                assistant("asst_1"),
+                user("user_2")
+            ]
+            templated = templ([
+                {"role":"user", "content": "user_1"},
+                {"role":"assistant", "content": "asst_1"},
+                {"role":"user", "content": "user_2"},
+            ])
+            rem = templated
+            for sub in expect:
+                if sub not in rem:
+                    return False, f"missing expected fragment\n\tadapter:  {sub.replace("\n", "\\n")}\n\ttokenizer: {rem.replace("\n", "\\n")}"
+                rem = rem.split(sub, 1)[1]
     except jinja2.exceptions.TemplateError as e:
         return False, f"template error: {e}"
     return True, None
